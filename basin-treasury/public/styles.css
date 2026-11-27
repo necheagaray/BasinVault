@@ -817,6 +817,9 @@ td.rc-cell{ padding-bottom:9px; }
 .collect-card .amt{ font-family:var(--font-mono); font-size:19px; font-weight:600; }
 .collect-card .tag{ font-size:9.5px; text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; color:var(--text-dim);}
 .collect-card.current .tag{ color:var(--green); }
+.collect-card.phase-done .tag{ color:var(--brass-bright); }
+.collect-card.phase-done .amt{ color:var(--text-mid); }
+.collect-card.phase-current{ border-color:#2c5a44; box-shadow:0 0 18px -6px rgba(79,214,148,0.45); }
 
 /* money bag — fills green from the bottom as receivables get marked paid, level with % collected */
 .money-bag-card{ display:flex; flex-direction:column; align-items:center; text-align:center; padding-top:12px; }
@@ -1576,7 +1579,20 @@ table.cf-grid tbody tr:hover .cell-detail-btn{ opacity:0.65; }
 .balance-group-pc{ border-color:rgba(122,217,236,0.35); }
 .balance-group-eb{ border-color:rgba(195,174,252,0.35); }
 
-.balance-group-panel .home-balance-table{ margin:16px 20px 20px; width:calc(100% - 40px); }
+/* the panel must be allowed to be narrower than its table, otherwise the wider Basin table stretches the whole grid track */
+.balance-group-panel{ min-width:0; }
+.home-balance-scroll{ margin:16px 20px 20px; overflow-x:auto; overflow-y:hidden; }
+/* always-visible thin scrollbar so it is obvious the weeks continue to the right when 13 weeks don't fit */
+.home-balance-scroll{ scrollbar-width:thin; scrollbar-color:var(--brass-dim) rgba(255,255,255,0.05); padding-bottom:6px; }
+.home-balance-scroll::-webkit-scrollbar{ height:8px; }
+.home-balance-scroll::-webkit-scrollbar-track{ background:rgba(255,255,255,0.05); border-radius:4px; }
+.home-balance-scroll::-webkit-scrollbar-thumb{ background:var(--brass-dim); border-radius:4px; }
+.home-balance-scroll::-webkit-scrollbar-thumb:hover{ background:var(--brass); }
+.balance-group-panel .home-balance-table{ table-layout:fixed; width:100%; margin:0; }
+.balance-group-panel .home-balance-table th, .balance-group-panel .home-balance-table td{ overflow:hidden; text-overflow:clip; }
+/* account names stay readable while the weeks scroll under them (opaque so numbers never show through) */
+.balance-group-panel .home-balance-table th:first-child,
+.balance-group-panel .home-balance-table td:first-child{ position:sticky; left:0; z-index:2; background-color:var(--bg-panel) !important; }
 
 .home-balance-table{ font-size:12.5px; }
 .home-balance-table thead th{ background:rgba(0,0,0,0.2); }

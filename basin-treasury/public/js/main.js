@@ -1,6 +1,6 @@
 import * as api from "./api.js";
 import { defaultState, mergeStates, migratePeriod, migrateTransfersToStateLevel, seedUnbilledRevenue } from "./state.js";
-import { debounce, toast, contourSVG, masterPlanSVG, vaultDoorSVG } from "./util.js";
+import { debounce, toast, todayISO, contourSVG, masterPlanSVG, vaultDoorSVG } from "./util.js";
 import { renderHome, renderForecast, renderReceivables, renderUnbilled, renderPayables, renderFixed, renderSettings, wireImportInputs, syncStickyOffsets, setGlobalViewWeeks, cfViewWeeks } from "./views.js";
 
 document.getElementById("login-contours").innerHTML = contourSVG(3, { w: 900, h: 700 });
@@ -205,6 +205,7 @@ function bootPreview() {
   Store.state = buildPreviewState();
   showApp();
   Store.render();
+  startDayWatch();
   const pill = document.getElementById("sync-pill");
   pill.classList.add("preview-mode");
   pill.title = "Preview mode — opened as a local file, not the real site. Nothing here is saved.";
@@ -258,7 +259,17 @@ async function boot() {
   }
 }
 
+// a tab left open across midnight: redraw when the calendar day changes so "current week" moves on by itself
+function startDayWatch() {
+  let lastDay = todayISO();
+  const dayCheck = () => { const d = todayISO(); if (d !== lastDay) { lastDay = d; Store.render(); } };
+  setInterval(dayCheck, 60000);
+  window.addEventListener("focus", dayCheck);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) dayCheck(); });
+}
+
 function startPolling() {
+  startDayWatch();
   setInterval(() => Store.pullNow({ silent: true }), 60000);
   window.addEventListener("focus", () => Store.pullNow({ silent: true }));
   window.addEventListener("resize", debounce(() => syncStickyOffsets(), 150));

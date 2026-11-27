@@ -780,6 +780,14 @@ export function rollForwardPeriod(state, periodId, weeksToRoll = 1) {
   return { period: next, rolledOffReceivables, rolledOffAmount, rolledOffPayables, rolledOffPayableAmount };
 }
 
+// Where a week stands relative to today: "done" once its last day has passed, "current" while today falls inside it,
+// "future" before it starts. Pure date comparison (ISO strings), so it moves on its own as the calendar does.
+export function weekPhase(week, todayStr) {
+  if (week.end < todayStr) return "done";
+  if (week.start <= todayStr) return "current";
+  return "future";
+}
+
 export function periodWeeks(period) {
   const start = parseISO(period.startDate);
   const weeks = [];

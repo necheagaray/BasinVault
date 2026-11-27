@@ -3,7 +3,7 @@ import {
   periodWeeks, computeForecast, weekIndexForDate, weekIndexForDateStrict, fixedOccurrencesInPeriod, scheduleLabel,
   FIXED_CATEGORY_ORDER, makePeriod, mergeAgingImport, createUnbilledLines, applyAutoScheduleToAll, applyAutoScheduleToGroup, readOv, payrollWeeksFor, k401WeeksFor, weekAmountFor,
   effectivePayableDate, rollForwardPeriod, KIND_MAP, WEEKS_PER_PERIOD, recordTombstone, interestForAccount,
-  UNBILLED_REVENUE_SECTIONS, makeUnbilledRevenueItem, unbilledRevenueItemTotal, blankInvoice, unbilledRevenueOccurrencesInPeriod, recordPwpMemory, weekEndLadder,
+  UNBILLED_REVENUE_SECTIONS, makeUnbilledRevenueItem, unbilledRevenueItemTotal, blankInvoice, unbilledRevenueOccurrencesInPeriod, recordPwpMemory, weekEndLadder, weekPhase,
   ACCOUNTS, accountName, computeForecastForAccount, computeSimpleAccountForecast,
   addMonthsYM, unbilledStartMonth, unbilledMonthSlots, unbilledUpdatePending, unbilledUpdateSummary, applyUnbilledUpdate, unbilledBackupCsv,
 } from "./state.js";
@@ -1391,6 +1391,8 @@ export function renderHome(store) {
   renderHomeSummaries(store, period);
 }
 
+const HOME_BAL_ACCT_W = 170, HOME_BAL_OPEN_W = 112, HOME_BAL_WEEK_MIN_W = 104; // px — shared by every group table on Home
+
 function renderHomeSummaries(store, period) {
   const { state } = store;
   const weeksMeta = periodWeeks(period).slice(0, cfViewWeeks);
@@ -1414,11 +1416,17 @@ function renderHomeSummaries(store, period) {
     ${weeksMeta.map((w, wi) => `<td class="num">${fmtMoney(sum(ids.map((id) => byId[id][wi])))}</td>`).join("")}
   </tr>`;
 
+  // Both group tables use the SAME fixed column grid (identical <colgroup>, table-layout:fixed), so the Account, Opening and
+  // each week column sit at exactly the same x in every group — no table sizes its columns from its own contents.
+  // Past a minimum column width the tables scroll sideways inside their panels, kept in step (see below).
   const groupTable = (rowsHtml) => `
-    <table class="data-table home-balance-table">
-      <thead><tr><th>Account</th><th class="num home-balance-opening-col">Opening</th>${weeksMeta.map((w) => `<th class="num">${fmtDateShort(w.end)}</th>`).join("")}</tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>`;
+    <div class="home-balance-scroll">
+      <table class="data-table home-balance-table" style="min-width:${HOME_BAL_ACCT_W + HOME_BAL_OPEN_W + weeksMeta.length * HOME_BAL_WEEK_MIN_W}px;">
+        <colgroup><col style="width:${HOME_BAL_ACCT_W}px"><col style="width:${HOME_BAL_OPEN_W}px">${weeksMeta.map(() => "<col>").join("")}</colgroup>
+        <thead><tr><th>Account</th><th class="num home-balance-opening-col">Opening</th>${weeksMeta.map((w) => `<th class="num">${fmtDateShort(w.end)}</th>`).join("")}</tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
 
   const groupHeader = (icon, title, dotClass) => `<div class="balance-group-header"><span class="balance-group-dot ${dotClass}"></span>${icon} ${escapeHtml(title)}</div>`;
 
@@ -1459,6 +1467,18 @@ function renderHomeSummaries(store, period) {
       ${ebGroupHtml}
     </div>
   `;
+
+  // when 13 weeks need sideways scrolling, move the Basin and P&C tables together so the week columns stay lined up
+  const scrollers = [...document.querySelectorAll("#home-balances .home-balance-scroll")];
+  let syncing = false;
+  for (const el of scrollers) {
+    el.addEventListener("scroll", () => {
+      if (syncing) return;
+      syncing = true;
+      for (const other of scrollers) if (other !== el) other.scrollLeft = el.scrollLeft;
+      requestAnimationFrame(() => { syncing = false; });
+    }, { passive: true });
+  }
 }
 
 export function renderForecast(store) {
@@ -1916,18 +1936,21 @@ export function renderReceivables(store) {
   document.getElementById("ar-insight-customers").onclick = () => openTopCustomersModal(openList);
 
   const collectRow = document.getElementById("ar-collect-row");
+  const todayStr = todayISO();
   collectRow.innerHTML = weeks.map((w) => {
     const bd = receivablesBreakdown(state, period, w.index);
-    const isCurrent = w.index === 0;
+    const phase = weekPhase(w, todayStr); // completed weeks are "Actual", this week is "Current", later weeks are "Scheduled"
+    const isCurrent = phase === "current";
     const full = bd.totalAll > 0 && bd.pct >= 100;
     const filtered = arWeekFilter === w.index;
-    return `<div class="collect-card money-bag-card ${isCurrent ? "current" : ""} ${full ? "full" : ""} ${filtered ? "filtered" : ""}" data-wi="${w.index}" title="Click the card to filter the table below · click 🔍 for a detailed breakdown">
+    const label = phase === "done" ? "Actual - Completed Week" : isCurrent ? "Current Week" : "Scheduled";
+    return `<div class="collect-card money-bag-card phase-${phase} ${isCurrent ? "current" : ""} ${full ? "full" : ""} ${filtered ? "filtered" : ""}" data-wi="${w.index}" title="Click the card to filter the table below · click 🔍 for a detailed breakdown">
       <div class="bag-wrap">${moneyBagSVG(bd.pct, w.index)}</div>
       <div class="card-content">
         <div class="wk">${fmtDateShort(w.start)} – ${fmtDateShort(w.end)}</div>
         <div class="dt">${fmtDate(w.start)}</div>
         <div class="amt">${fmtMoney(bd.totalAll)}</div>
-        <div class="tag">${isCurrent ? "Current Week" : "Scheduled"} · ${bd.pct}% collected</div>
+        <div class="tag">${label} · ${bd.pct}% collected</div>
       </div>
     </div>`;
   }).join("");
